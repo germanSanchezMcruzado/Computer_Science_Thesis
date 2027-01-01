@@ -1,0 +1,343 @@
+//This program basically emulates an elevator with 5 floors
+//This floors go from P to 4. There are 6 buttons, one HEX display and one terminal (last button to close doors)
+//Once the button is pressed it cant be pressed again until that floor was attended
+//The functioning of the main is a loop and can have 4 states (idle,up,down,waiting): 
+//ManageInputs
+//CalculateState
+//PrintState
+//GoUp
+//GoDown
+//Wait
+
+//The elevator needs a state variable stored in R0,a pointer to a RAM section to store calls and another to the elevarors buttons,
+//a register that holds the callSize R1, a register that holds the actual direction R2,a register that holds the actual floor R3, R15,14 holds inputs, R13 to iterate R12 to //iterate R11-R7 free
+
+//Defining variables
+$idle 0
+$up 1
+$down 2
+$wait 3
+$button0 0
+$button1 1
+$button2 2
+$button3 3
+$button4 4
+$buttonDoor 5
+$lcdPort 6
+$hexPort 7
+$maxPorts 8
+$maxFloors 5
+$g g
+$o o
+$i i
+$n n
+$u u
+$p p
+$d d
+$w w
+$a a
+$t t
+$l l
+$e e
+$dot .
+$callsPointer 1000
+$buttonsPointer 1016
+
+//Program Start-->initialize registers
+#sectionStart
+MOV R0 $idle
+CALL #PrintStateChanged
+MOV R1 lx0
+MOV R2 lx0
+MOV R3 lx0
+MOV R15 lx0
+
+//Main loop
+#sectionMainLoopStart
+CALL #ManageInputs
+CALL #ManageState
+CALL #PrintFloor
+JMP #sectionMainLoopStart
+#sectionMainLoopEnd
+
+//ManageInputsFunction --> for reading from button0 to button4
+#ManageInputs
+MOV R12 lx0
+MOV R13 $maxFloors
+#sectionManageButtonsLoopStart
+//R12 is i,R15-14 ports, R11 portSave R10 butAddr, R9 lastval
+CMP R12 R13
+JGE #sectionManageButtonsLoopEnd
+MOV R15 R12
+IN R15 R14
+MOV R11 R14
+CMP R11 lx1
+JNE #floorButtonNot
+MOV R10 $buttonsPointer
+ADD R10 R12
+MOV R9 [R10]
+CMP R11 R9
+JE #floorButtonNot
+//Set to 1 and put button in queue
+MOV R11 lx1
+MOV [R10] R11
+MOV R9 $callsPointer
+ADD R9 R1
+MOV [R9] R12
+INC R1
+#floorButtonNot
+INC R12
+JMP #sectionManageButtonsLoopStart
+#sectionManageButtonsLoopEnd
+RET
+
+//Manages the state
+#ManageState
+MOV R11 $idle
+CMP R0 R11
+JNE #compareState1
+CALL #Idle
+JMP #endCompare
+#compareState1
+MOV R11 $up
+CMP R0 R11
+JNE #compareState2
+CALL #Up
+JMP #endCompare
+#compareState2
+MOV R11 $down
+CMP R0 R11
+JNE #compareState3
+CALL #Down
+JMP #endCompare
+#compareState3
+MOV R11 $wait
+CMP R0 R11
+JNE #endCompare
+CALL #Wait
+JMP #endCompare
+#endCompare
+RET
+
+//This function is the idle one, if can go to up or down or wait by chekcing the floors
+#Idle
+MOV R11 lx0
+CMP R1 R11
+JLE #endIdle
+MOV R10 $callsPointer
+MOV R2 [R10]
+CMP R2 R3
+JE #itransitionw
+CMP R2 R3
+JL #itransitiond
+JMP #itransitionu
+#itransitionw
+MOV R0 $wait
+MOV R15 $buttonDoor
+IN R15 R14
+JMP #itransitionCommon
+#itransitiond
+MOV R0 $down
+JMP #itransitionCommon
+#itransitionu
+MOV R0 $up
+JMP #itransitionCommon
+#itransitionCommon
+CALL #PrintStateChanged
+JMP #endIdle
+#endIdle
+RET
+
+//Wait function, basically waits until door is clicked
+#Wait
+MOV R5 R1
+MOV R15 $buttonDoor
+IN R15 R14
+MOV R11 lx1
+CMP R14 R11
+JNE #endWait
+MOV R0 $idle
+CALL #PrintStateChanged
+CALL #EraseStackBottom
+#endWait
+RET
+
+//Up function basically goes up one
+#Up
+INC R3
+CMP R3 R2
+JNE #upEnd
+MOV R0 $wait
+MOV R15 $buttonDoor
+IN R15 R14
+CALL #PrintStateChanged
+#upEnd
+RET
+
+//Down function basically goes down one
+#Down
+DEC R3
+CMP R3 R2
+JNE #downEnd
+MOV R0 $wait
+MOV R15 $buttonDoor
+IN R15 R14
+CALL #PrintStateChanged
+#downEnd
+RET
+
+//This function prints the actual floor and the state
+#PrintFloor
+MOV R15 $hexPort
+MOV R14 R3
+OUT R15 R14
+RET
+
+//This function is called when state changed and only to print
+#PrintStateChanged
+MOV R4 R3
+MOV R15 $lcdPort
+IN R15 R14
+MOV R11 $idle
+CMP R0 R11
+JNE #compareStateP1
+CALL #PrintIdle
+JMP #endCompareP
+#compareStateP1
+MOV R11 $up
+CMP R0 R11
+JNE #compareStateP2
+CALL #PrintUp
+JMP #endCompareP
+#compareStateP2
+MOV R11 $down
+CMP R0 R11
+JNE #compareStateP3
+CALL #PrintDown
+JMP #endCompareP
+#compareStateP3
+MOV R11 $wait
+CMP R0 R11
+JNE #endCompareP
+CALL #PrintWait
+JMP #endCompareP
+#endCompareP
+MOV R3 R4
+RET
+
+#PrintIdle
+MOV R15 $lcdPort
+MOV R14 $i
+OUT R15 R14
+MOV R15 $lcdPort
+MOV R14 $d
+OUT R15 R14
+MOV R15 $lcdPort
+MOV R14 $l
+OUT R15 R14
+MOV R15 $lcdPort
+MOV R14 $e
+OUT R15 R14
+MOV R15 $lcdPort
+MOV R14 $dot
+OUT R15 R14
+MOV R15 $lcdPort
+MOV R14 $dot
+OUT R15 R14
+MOV R15 $lcdPort
+MOV R14 $dot
+OUT R15 R14
+RET
+
+#PrintUp	
+MOV R15 $lcdPort
+MOV R14 $u
+OUT R15 R14
+MOV R15 $lcdPort
+MOV R14 $p
+OUT R15 R14
+MOV R15 $lcdPort
+MOV R14 $dot
+OUT R15 R14
+MOV R15 $lcdPort
+MOV R14 $dot
+OUT R15 R14
+MOV R15 $lcdPort
+MOV R14 $dot
+OUT R15 R14
+RET
+
+#PrintDown
+MOV R15 $lcdPort
+MOV R14 $d
+OUT R15 R14
+MOV R15 $lcdPort
+MOV R14 $o
+OUT R15 R14
+MOV R15 $lcdPort
+MOV R14 $w
+OUT R15 R14
+MOV R15 $lcdPort
+MOV R14 $n
+OUT R15 R14
+MOV R15 $lcdPort
+MOV R14 $dot
+OUT R15 R14
+MOV R15 $lcdPort
+MOV R14 $dot
+OUT R15 R14
+MOV R15 $lcdPort
+MOV R14 $dot
+OUT R15 R14
+RET
+
+#PrintWait
+MOV R15 $lcdPort
+MOV R14 $w
+OUT R15 R14
+MOV R15 $lcdPort
+MOV R14 $a
+OUT R15 R14
+MOV R15 $lcdPort
+MOV R14 $i
+OUT R15 R14
+MOV R15 $lcdPort
+MOV R14 $t
+OUT R15 R14
+MOV R15 $lcdPort
+MOV R14 $dot
+OUT R15 R14
+MOV R15 $lcdPort
+MOV R14 $dot
+OUT R15 R14
+MOV R15 $lcdPort
+MOV R14 $dot
+OUT R15 R14
+RET
+
+//Erases stack bottom so stack[x] = stack[x+1] and R1--
+#EraseStackBottom
+MOV R9 $callsPointer
+MOV R11 lx0
+MOV [R9] R11
+MOV R9 $buttonsPointer
+ADD R9 R2
+MOV R11 lx0
+MOV [R9] R11
+MOV R12 lx1 
+MOV R13 R1
+#eraseLoopStart
+CMP R12 R13
+JGE #eraseLoopEnd
+MOV R11 $callsPointer
+ADD R11 R12
+MOV R9 R11
+DEC R9
+MOV R10 [R11]
+MOV [R9] R10
+INC R12
+JMP #eraseLoopStart
+#eraseLoopEnd
+MOV R1 R5
+DEC R1
+RET

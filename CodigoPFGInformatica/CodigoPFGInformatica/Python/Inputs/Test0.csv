@@ -1,0 +1,14 @@
+//Test 0 se programará un loop que va de R0 a R1, siendo ambos parametros
+//Declaramos ambas variables
+MOV R0 lx0
+MOV R1 lx10
+//Restamos uno a R1 hasta que sea igual a R0
+DEC R1
+JE #section1
+JMP lx5
+//Aqui se acaba el bucle y borramos todo
+MOV R0 lx0
+MOV R1 R0
+JMP lx13
+SUB R1 R3
+#section1

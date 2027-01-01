@@ -1,0 +1,17 @@
+//Programa 1 test
+//Tiene como finalidad comprobar call,ret y compare
+#sectionInicio
+//Inicializamos R1 a 0 y R2 a 5 llamando a una funcion
+CALL #initialize
+//Comprobamos que r1 es menor que r2, si lo es saltamos a start loop
+#startLoop
+CMP R1 R2
+JGE #endLoop
+INC R1
+JMP #startLoop
+//
+#initialize
+MOV R1 lx0
+MOV R2 lx5
+RET
+#endLoop

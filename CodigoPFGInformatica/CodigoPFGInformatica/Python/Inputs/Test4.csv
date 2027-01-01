@@ -1,0 +1,31 @@
+//Test programa 3,se imprimira hello world
+$h h
+$e e
+$l l
+$o o
+$w w
+$r r
+$d d
+$port 0
+//Empezamos a enviar datos
+MOV R0 $port
+MOV R1 $h
+OUT R0 R1
+MOV R1 $e
+OUT R0 R1
+MOV R1 $l
+OUT R0 R1
+MOV R1 $l
+OUT R0 R1
+MOV R1 $0
+OUT R0 R1
+MOV R1 $w
+OUT R0 R1
+MOV R1 $o
+OUT R0 R1
+MOV R1 $r
+OUT R0 R1
+MOV R1 $l
+OUT R0 R1
+MOV R1 $d
+OUT R0 R1

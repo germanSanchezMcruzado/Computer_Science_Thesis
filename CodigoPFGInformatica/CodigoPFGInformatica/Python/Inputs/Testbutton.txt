@@ -1,0 +1,24 @@
+//Este programa simplemente suma un valor a R0 cada vez que se lee un boton
+$toSum 2
+$high 1
+$puertoLed 7
+$puerto 5
+//Inicio
+#sectionInicio
+MOV R0 lx0
+MOV R2 $puerto
+MOV R3 $high
+MOV R4 $puertoLed
+MOV R1 lx0
+MOV R5 $toSum
+//Main loop
+#loopStart
+OUT R4 R0
+IN R2 R1
+CMP R1 R3
+JE #sectionADDVAL
+JMP #loopStart
+//
+#sectionADDVAL
+ADD R0 R5
+JMP #loopStart

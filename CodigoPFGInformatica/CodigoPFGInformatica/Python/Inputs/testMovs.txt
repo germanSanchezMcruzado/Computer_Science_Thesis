@@ -1,0 +1,5 @@
+$pointer 1000
+MOV R1 $pointer
+MOV R2 lx102
+MOV [R1] R2
+MOV R0 [R1]

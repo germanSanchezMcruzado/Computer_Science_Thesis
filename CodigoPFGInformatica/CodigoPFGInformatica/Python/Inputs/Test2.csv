@@ -1,0 +1,17 @@
+//Test programa 2, se utilizará una function recursiva que multiplica R0 n veces, siendo n R3, y luego lo guarda en R1
+//Creamos las variables
+#sectionInicio
+MOV R3 lx05
+MOV R0 lx3
+CALL #multiplicar
+JMP #sectionEnd
+//Funcion multiplicar si R3 es mayor que 0 se llama de nuevo a multiplicar decrementando R3
+#multiplicar
+ADD R1 R0
+DEC R3
+CMP R3 lx0
+JE #finFuncion
+CALL #multiplicar
+#finFuncion
+RET
+#sectionEnd
