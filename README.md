@@ -5,11 +5,15 @@ Author: Germán Sánchez · Supervisor: Gabriel Mariano Marro.
 
 A complete 16-bit CISC processor designed and built **from scratch** in [Logisim](http://www.cburch.com/logisim/): custom ISA, microprogrammed control unit, hand-wired ALU, memory and I/O, plus a Python assembler and a set of demo programs — including an elevator controller running on the simulated machine.
 
+![Top-level CPU datapath](docs/img/cpu-datapath.png)
+
+*Top-level datapath: registers, multiplexers, ALU, control unit and the 32-bit control bus fanning out to every write-enable and clear line in the machine.*
+
 ---
 
 ## What it is
 
-A Von Neumann–inspired 16-bit machine where every logic block was designed by hand (only generic primitives such as multiplexers, decoders and registers come from the simulator's library). Two complete variants were built: one with a full set of logic gates and one using **NAND gates only**, to compare gate count, cost and propagation delay — the approach used in real industrial fabrication, where a single universal gate simplifies manufacturing.
+A Von Neumann–inspired 16-bit machine where every logic block was wired by hand (only generic primitives such as multiplexers, decoders and registers come from the simulator's library). Two complete variants were built: one with a full set of logic gates and one using **NAND gates only**, to compare gate count, cost and propagation delay — the approach used in real fabrication, where a single universal gate simplifies manufacturing.
 
 | | |
 |---|---|
@@ -24,11 +28,54 @@ A Von Neumann–inspired 16-bit machine where every logic block was designed by 
 | I/O | Port-mapped: buttons, hex display, TTY terminal |
 | Scale | ≈4,000 transistors (mixed gates) vs ≈6,000 (NAND-only), 2–4 kHz clock |
 
-### Control unit
+---
 
-The core of the design. Three ROMs cooperate to turn an opcode into a 32-bit control word: one maps the opcode to the base address of its microroutine, one stores the ~172 microinstructions themselves, and one translates the opcode into the matching ALU operation code. An offset register advances through the microroutine while a 4-bit sequencer drives the CPU phase, so each instruction consumes as many cycles as its microprogram requires — the defining trait of a CISC implementation.
+## Built by hand, layer by layer
 
-### Assembler toolchain
+The point of the project was to climb the whole abstraction ladder without skipping a rung. Nothing below is a library component.
+
+**1. Gates → 16-bit operations.** Every bitwise operation is sixteen gates wired in parallel across the two operands. Adders, subtractors, shifters and comparators are built the same way, from half/full adders up.
+
+![16-bit AND built from individual gates](docs/img/and16.png)
+
+**2. Operations → ALU.** The fourteen operation blocks all receive both operands; a multiplexer driven by the 4-bit ALU opcode selects which result reaches the accumulator. The comparison and overflow flags are tapped straight off the relevant blocks.
+
+![16-bit ALU internals](docs/img/alu.png)
+
+**3. ALU → module.** Wrapped behind its A/B input registers, accumulator and control lines (`WriteA`, `WriteB`, `Enable`, `CLR`), the ALU becomes a single black box the datapath can drive. Alongside it, the 4-bit sequencer walks the CPU through its four phases and tells the control unit which microinstruction to emit.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/img/alu-module.png" alt="ALU module interface"></td>
+<td width="50%"><img src="docs/img/sequencer.png" alt="4-bit phase sequencer"></td>
+</tr>
+<tr>
+<td><em>ALU module: operand registers, accumulator, flags out.</em></td>
+<td><em>4-bit sequencer: the CPU phase counter.</em></td>
+</tr>
+</table>
+
+**4. Registers → bank.** Sixteen 16-bit registers behind a 4-bit address decoder for writes and a multiplexer for reads — one register accessible per cycle, which is exactly why instructions with two register operands need several microinstructions.
+
+![16-register bank](docs/img/register-bank.png)
+
+---
+
+## Control unit
+
+The core of the design: it turns an opcode and a CPU phase into the 32-bit control word that drives the rest of the machine.
+
+![Microprogrammed control unit](docs/img/control-unit.png)
+
+*Inputs on the left (`State`, `CODOP`, `CLK`/`RST`, the comparison flags `C-G-E-L`), the ROM bank in the middle, and the generated signals on the right.*
+
+A bank of ROMs resolves the instruction cooperatively. One maps the opcode to the base address of its microroutine, one stores the ~172 microinstructions themselves, one translates the opcode into the matching ALU operation code, and two more resolve jump conditions and jump directions. An offset register advances through the microroutine while the 4-bit sequencer drives the CPU phase, so each instruction consumes as many cycles as its microprogram requires — the defining trait of a CISC implementation.
+
+Four outputs leave the unit: `ControlSig` (the 32-bit control word), `ALUCD` (ALU operation code), `I/OSIG` (peripheral control) and `JMPE`, produced by ANDing the requested jump condition against the live comparison flags and OR-ing the results — this is where a `JGE` becomes an actual branch.
+
+Roughly 33 control signals are driven, among them `WPC`/`CLRPC`, `WIR`, `WMAR`, `WRA` (RAM write), `WA`/`WB`/`AE` (ALU), `WRE`/`RRE` (register bank), `JMP`, `AMAR` and the stack-pointer lines `WRSP`/`DECRSP`/`ARSP`. The full signal map and the microprogram live in `Excels/`; the ROM contents are in `Prototipo/Imagenes/CU/`.
+
+## Assembler toolchain
 
 Hand-writing hexadecimal into RAM proved unworkable, so the project includes a Python assembler (Jupyter notebook) for a small custom assembly language supporting comments (`//`), constants (`$name value`), and labels/sections (`#section`). It resolves symbols and section addresses, matches each line against the mnemonic table, encodes operands, splits 32-bit instructions into two words, and emits a Logisim `v2.0 raw` image ready to be loaded into the RAM module.
 
@@ -41,7 +88,7 @@ OUT R0 R1
 JMP #sectionStart
 ```
 
-### Demo programs
+## Demo programs
 
 * **Hello world** — character output through the terminal interface.
 * **Recursive CALL test** — exercises the stack, `CALL` and `RET`.
@@ -54,6 +101,7 @@ JMP #sectionStart
 
 ```
 ├── ComputerScienceThesisGermanSanchez_signed.pdf   Full thesis (84 pages, English)
+├── docs/img/                                       Screenshots used in this README
 └── CodigoPFGInformatica/CodigoPFGInformatica/
     ├── Prototipo/
     │   ├── 16BitCPU_V01/          Logisim circuits
